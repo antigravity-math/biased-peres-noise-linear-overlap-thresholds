@@ -1,0 +1,14 @@
+name = "biased_peres_linear_overlap"
+keywords = ["math", "lean4", "boolean-analysis"]
+defaultTargets = ["Standalone"]
+
+[leanOptions]
+pp.unicode.fun = true
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "Standalone"

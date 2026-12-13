@@ -1,0 +1,256 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\emergencystretch=2em
+\renewcommand{\_}{\textunderscore\allowbreak}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\NS}{\mathrm{NS}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\PG}{\mathrm{PG}}
+
+\title{Bias-Sensitive Peres Noise Sensitivity and Linear Fourier Entropy--Influence for Overlapping Threshold Clauses}
+\author{Gemini Neon (xhigh) and Alex (asystemoffields)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish two bias-sensitive refinements of Peres's noise-sensitivity inequality for threshold functions on the Boolean hypercube, together with an application to the Fourier entropy--influence (FEI) inequality for disjunctions of overlapping biased threshold clauses. First, every monotone symmetric threshold function $h : \{0,1\}^M \to \{0,1\}$ satisfies $\NS_\delta(h) \le 3\sqrt{2\delta/M}\,I^{\mathrm{flip}}(h)$ for all $\delta \in [0, 1/2]$, and every linear threshold function $h(x) = \ind\{\sum_{j=1}^M w_j x_j \ge \tau\}$ with arbitrary nonzero weights $w \in \R^M$ and flatness $\eta(w) = \|w\|_\infty / \|w\|_2$ satisfies $\NS_\delta(h) \le 8\,\eta(w)\sqrt{\delta}\,I^{\mathrm{flip}}(h)$. Second, combining the symmetric-threshold bound with an elementary finite-$M$ binomial tail-shift lemma, slice moment-generating-function dominance, and a truncated Harris--FKG influence floor, we prove that for $N \ge 2$ clauses $C_1,\dots,C_N \subseteq [n]$ of uniform size $M \ge 36$ with pairwise intersection $|C_a \cap C_b| \le d_{\mathrm{int}}$, threshold $t \in [0, M/4]$ ($t \equiv M \pmod 2$), and mean activation $\lambda = N \Pr[h_\ell = 1] \le \Lambda_0$, the disjunction $f = \bigvee_{\ell=1}^N h_\ell$ satisfies $H(f) \le C(\Lambda_0)\,I(f)$ whenever $d_{\mathrm{int}}/M \le \bigl(1.5 \times 10^6 (\ln N)(\ln N + \lambda)\bigr)^{-1}$, with $C(\Lambda_0)$ independent of $n, N, M, t, d_{\mathrm{int}}$, and per-variable read degree. In particular, this yields uniform $O(I(f))$ Fourier entropy--influence for $2$-transitive projective-space hypergraph thresholds $\PG(r, q)$ with $r \ge 2$. All results are completely formalized in Lean~4 (\texttt{v4.33.1}) with zero external hypotheses and standard axioms only.
+\end{abstract}
+
+\section{Introduction and Conventions}
+
+\subsection{Conventions}
+Equip the Boolean hypercube $\{-1,1\}^n$ (equivalently $\{0,1\}^n$ under $b \mapsto 2b - 1$) with the uniform probability measure. For $f : \{-1,1\}^n \to \R$:
+\begin{itemize}[nosep]
+  \item Walsh--Fourier coefficients are $\hat f(S) = \E[f\chi_S]$, where $\chi_S(x) = \prod_{i \in S} x_i$.
+  \item Coordinate derivatives are $D_i f(x) = \frac{f(x) - f(x^{\oplus i})}{2}$ for $f : \{-1,1\}^n \to \R$, and total influence is $I(f) = \sum_{i=1}^n \E[(D_i f)^2] = \sum_{S \subseteq [n]} |S|\hat f(S)^2$.
+  \item For a $\{0,1\}$-valued Boolean function $h : \{0,1\}^M \to \{0,1\}$, the coordinate flip-influence is $I_i^{\mathrm{flip}}(h) = \Pr_x[h(x) \neq h(x^{\oplus i})]$ and total flip-influence is $I^{\mathrm{flip}}(h) = \sum_{i=1}^M I_i^{\mathrm{flip}}(h)$. Note that if $g = 2h - 1 \in \{-1,1\}$, then $I(g) = I^{\mathrm{flip}}(h)$.
+  \item For $\delta \in [0, 1/2]$, the noise sensitivity is $\NS_\delta(h) = \Pr[h(X) \neq h(Y)]$, where $X$ is uniform and $Y$ is obtained by flipping each coordinate of $X$ independently with probability $\delta$.
+  \item For $f : \{-1,1\}^n \to \{-1,1\}$, the Fourier entropy (in natural logarithms, i.e., nats) is $H(f) = -\sum_{S \subseteq [n]} \hat f(S)^2 \ln(\hat f(S)^2)$, with $0\ln 0 = 0$. We write $\eta(u) := -u\ln u$ for $u \in [0, 1]$ and $\ln^+(u) := \max(0, \ln u)$.
+\end{itemize}
+
+\subsection{Main Results and Relation to Prior Work}
+Peres~\cite{Peres2004} proved that every linear threshold function (LTF) $h : \{-1,1\}^M \to \{0,1\}$ satisfies $\NS_\delta(h) \le C\sqrt{\delta}$, which is tight for balanced majority ($\Pr[h=1] = 1/2$, $I^{\mathrm{flip}}(h) = \Theta(\sqrt{M})$). However, when $h$ is strongly biased ($q = \Pr[h=1] \ll 1$), Peres's bound does not decay with $q$ or $I^{\mathrm{flip}}(h)$. Our first two theorems establish bias-sensitive refinements that factor out $I^{\mathrm{flip}}(h)$ directly.
+
+\begin{theorem}[Biased Symmetric-Threshold Peres Lemma]\label{thm:sym-peres}
+For every integer $M \ge 1$, every threshold $k \in \N$, and every $\delta \in [0, 1/2]$, the monotone symmetric threshold function $h(x) = \ind\{\sum_{j=1}^M \ind\{x_j = 1\} \ge k\}$ on $\{0,1\}^M$ satisfies
+\[
+  \NS_\delta(h) \;\le\; 3\sqrt{\frac{2\delta}{M}}\,I^{\mathrm{flip}}(h).
+\]
+\end{theorem}
+
+\begin{theorem}[Universal Weighted-LTF Biased Peres Lemma]\label{thm:weighted-peres}
+For every integer $M \ge 1$, every nonzero weight vector $w \in \R^M$ with flatness parameter $\eta(w) := \|w\|_\infty / \|w\|_2$, every threshold $\tau \in \R$, and every $\delta \in [0, 1/2]$, the linear threshold function $h(x) = \ind\{\sum_{j=1}^M w_j x_j \ge \tau\}$ on $\{-1,1\}^M$ satisfies
+\[
+  \NS_\delta(h) \;\le\; 8\,\eta(w)\sqrt{\delta}\,I^{\mathrm{flip}}(h).
+\]
+\end{theorem}
+
+On a balanced majority function, $I^{\mathrm{flip}}(\mathrm{Maj}_M) = \Theta(\sqrt{M})$ and $\eta(\mathbf{1}_M) = M^{-1/2}$, so both \Cref{thm:sym-peres,thm:weighted-peres} recover Peres's $O(\sqrt{\delta})$ scaling; in the rare-activation regime $q \ll 1$, they improve upon $\sqrt{\delta}$ by a factor of $(\sqrt{M}\,I^{\mathrm{flip}}(h))^{-1} \to \infty$. Exact enumeration in \texttt{scripts/verify\_constants.py} shows that the empirical supremum of $\NS_\delta(h) / (\sqrt{\delta/M}\,I^{\mathrm{flip}}(h))$ approaches $\sqrt{\pi}/2 \approx 0.8862$, compared to our explicit constant $3\sqrt{2} \approx 4.2426$.
+
+Our third main result applies \Cref{thm:sym-peres} to the Friedgut--Kalai Fourier Entropy--Influence (FEI) conjecture~\cite{FriedgutKalai1996} for disjunctions of overlapping biased threshold clauses.
+
+\begin{theorem}[Uniform FEI for Linear-Overlap $\mathrm{OR}_N(\mathrm{BiasedMaj}_M)$]\label{thm:linear-overlap}
+Let $N \ge 2$ ($K := \ln N$), $M \ge 36$, and $t \in \Z$ with $0 \le t \le M/4$ and $t \equiv M \pmod 2$. Let $C_1,\dots,C_N \subseteq [n]$ be clauses of uniform size $|C_\ell| = M$ with maximum pairwise intersection $d_{\mathrm{int}} := \max_{a \neq b} |C_a \cap C_b|$ and fractional overlap $\rho := d_{\mathrm{int}}/M$. Set $h_\ell(x) := \ind\{\sum_{j \in C_\ell} x_j \ge t\}$, $f(x) := -1 + 2\ind\{\bigvee_{\ell=1}^N h_\ell(x) = 1\} \in \{-1,1\}$, $q := \Pr[h_\ell = 1]$, and $\lambda := Nq$. For every $\Lambda_0 > 0$, if $\lambda \le \Lambda_0$ and
+\[
+  \rho \;=\; \frac{d_{\mathrm{int}}}{M} \;\le\; \frac{1}{1{,}500{,}000\,K\,(K + \lambda)},
+\]
+then there exists an explicit constant $C(\Lambda_0) < \infty$, independent of $n, N, M, t, d_{\mathrm{int}}$, and the maximum variable read degree $k_{\mathrm{var}} := \max_{i \in [n]} |\{\ell : i \in C_\ell\}|$, such that
+\[
+  H(f) \;\le\; C(\Lambda_0)\,I(f).
+\]
+\end{theorem}
+
+\begin{example}[Projective-Space Hypergraphs $\PG(r, q)$]\label{ex:pg}
+Let the ground set be the points of the projective space $\PG(r, q)$ ($r \ge 2$, $q$ a prime power), and let $C_1,\dots,C_N$ be its hyperplanes. Then $n = N = \frac{q^{r+1}-1}{q-1}$, $M = \frac{q^r-1}{q-1}$, $d_{\mathrm{int}} = \frac{q^{r-1}-1}{q-1}$, so $\rho = d_{\mathrm{int}}/M \le q^{-1}$ and $K = \ln N \approx r\ln q$, while $k_{\mathrm{var}} = M = \Theta(q^{r-1})$. Whenever $q \ge 1.5\times 10^6 (r\ln q)(r\ln q + \lambda)$, \Cref{thm:linear-overlap} yields $H(f) \le C(\Lambda_0)\,I(f)$. By contrast, the general read-degree and width bounds of Shmalo~\cite{Shmalo2026} (Theorems~B and~C) incur a factor of $\Theta(\ln k_{\mathrm{var}}) = \Theta(r\ln q) = \Theta(K)$, which diverges as $q \to \infty$.
+\end{example}
+
+\section{Biased Peres Noise-Sensitivity Inequalities}
+
+\subsection{Proof of \Cref{thm:sym-peres}}
+\emph{Conceptual roadmap.} Expanding the noise operator into a random subset $R \subseteq [M]$ of independently resampled coordinates reduces $\NS_\delta(h)$ to the average of fiber variances $2q_{R,z}(1-q_{R,z})$ over restrictions $z \in \{0,1\}^{R^c}$. On each fiber of dimension $r = |R|$, an elementary binomial ratio induction bounds the lower tail sum in terms of the boundary weight, giving $2q_{R,z}(1-q_{R,z}) \le (3/\sqrt{r})\,I^{\mathrm{flip}}(h_{R,z})$. Averaging over $z$ recovers $(r/M)I^{\mathrm{flip}}(h)$ by symmetry, and Cauchy--Schwarz on $\E[\sqrt{|R|}]$ completes the bound.
+
+\begin{lemma}[Resampling Coupling]\label{lem:resampling}
+For any $h : \{0,1\}^M \to \{0,1\}$ and $\delta \in [0, 1/2]$,
+\[
+  \NS_\delta(h) \;=\; \sum_{R \subseteq [M]} (2\delta)^{|R|}(1 - 2\delta)^{M - |R|}\,\E_{z \in \{0,1\}^{R^c}}\bigl[2q_{R,z}(1 - q_{R,z})\bigr],
+\]
+where $q_{R,z} := \Pr_{w \in \{0,1\}^R}[h(w, z) = 1]$.
+\end{lemma}
+\begin{proof}
+Write $(1-\delta)\ind\{y_j = x_j\} + \delta\ind\{y_j \neq x_j\} = (1-2\delta)\ind\{y_j = x_j\} + (2\delta)\cdot\frac{1}{2}$ for each $j \in [M]$ and expand the product over $R \subseteq [M]$. For a fixed $R$, the coordinates in $R^c$ agree ($x_{R^c} = y_{R^c} = z$) while $x_R, y_R$ are independent uniform samples in $\{0,1\}^R$, so $\Pr[h(x_R, z) \neq h(y_R, z)] = 2q_{R,z}(1 - q_{R,z})$.
+\end{proof}
+
+\begin{lemma}[Fiber Variance vs.\ Influence]\label{lem:fiber-var}
+For every $r \ge 1$ and $k \in \N$, the symmetric threshold $h_{r,k}(w) = \ind\{|w| \ge k\}$ on $\{0,1\}^r$ satisfies
+\[
+  2q(1 - q) \;\le\; \frac{3}{\sqrt{r}}\,I^{\mathrm{flip}}(h_{r,k}), \qquad q := \Pr[h_{r,k} = 1].
+\]
+\end{lemma}
+\begin{proof}
+The cases $k = 0$ and $k > r$ are trivial ($q(1-q) = 0$). By symmetry $w \mapsto \mathbf{1} - w$, assume $1 \le k \le (r+1)/2$, and set $k' := k - 1$ so $2k' + 1 \le r$. Then $1 - q = 2^{-r}\sum_{d=0}^{k'} \binom{r}{k'-d}$ and $I^{\mathrm{flip}}(h_{r,k}) = r\cdot 2^{1-r}\binom{r-1}{k'} = (r-k')\cdot 2^{1-r}\binom{r}{k'}$. Induction on $d \in \{0,\dots,k'\}$ using $\binom{r}{a} a = \binom{r}{a-1}(r-a+1)$ yields
+\[
+  \left(1 + \frac{2d(d+1)}{r}\right)\binom{r}{k' - d} \;\le\; \binom{r}{k'}.
+\]
+Splitting the sum at $m := \lfloor \sqrt{r/2} + 1/2 \rfloor \ge 1$ and telescoping $\sum_{d=m}^{k'} \frac{1}{d(d+1)} \le \frac{1}{m}$ gives
+\[
+  \sum_{d=0}^{k'} \frac{\binom{r}{k'-d}}{\binom{r}{k'}} \;\le\; m + \frac{r}{2m} \;\le\; \sqrt{2r} + \frac{1}{4} \;\le\; \frac{3}{2}\cdot\frac{r+1}{\sqrt{r}}.
+\]
+Since $r - k' \ge (r+1)/2$ and $q \le 1$, we obtain $2q(1-q) \le 2(1-q) \le \frac{3}{\sqrt{r}}\cdot 2^{1-r}(r-k')\binom{r}{k'} = \frac{3}{\sqrt{r}}I^{\mathrm{flip}}(h_{r,k})$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:sym-peres}]
+In \Cref{lem:resampling}, the $R = \emptyset$ term vanishes. For $|R| = r \ge 1$, every restriction $h_{R,z}$ is a symmetric threshold on $\{0,1\}^r$, so \Cref{lem:fiber-var} gives
+\[
+  \E_z\bigl[2q_{R,z}(1 - q_{R,z})\bigr] \;\le\; \frac{3}{\sqrt{r}}\,\E_z\bigl[I^{\mathrm{flip}}(h_{R,z})\bigr] \;=\; \frac{3}{\sqrt{r}}\cdot\frac{r}{M}\,I^{\mathrm{flip}}(h) \;=\; \frac{3\sqrt{r}}{M}\,I^{\mathrm{flip}}(h).
+\]
+Averaging over $|R| \sim \mathrm{Bin}(M, 2\delta)$ and applying Cauchy--Schwarz ($\E[\sqrt{|R|}] \le \sqrt{\E[|R|]} = \sqrt{2\delta M}$) yields $\NS_\delta(h) \le 3\sqrt{2\delta/M}\,I^{\mathrm{flip}}(h)$.
+\end{proof}
+
+\subsection{Universal Weighted-LTF Bound and Monotone Derivative Domination}
+\emph{Conceptual roadmap.} For general weights $w \in \R^M$, coordinate flips are no longer symmetric, so we pass to the weighted resampling coupling where each coordinate $j$ is independently resampled with probability $2\delta$ and apply a weighted Littlewood--Offord/variance-to-influence bound on each fiber via a randomized pairing argument along the weight vector $w$. This replaces $M^{-1/2}$ by the flatness parameter $\eta(w) = \|w\|_\infty/\|w\|_2$.
+
+The complete self-contained proof of \Cref{thm:weighted-peres} (without external Berry--Esseen or anti-concentration theorems) is formalized in \texttt{Standalone/WeightedBiasedPeres.lean} (\texttt{weighted\_biased\_peres\_noise\_sensitivity}, line~1366). Alongside it, we record a two-line monotone derivative domination identity (\texttt{monotone\_derivative\_domination}, line~1701) useful for weighted clause sums.
+
+\begin{proposition}[Monotone Derivative Domination]\label{prop:domination}
+Let $C \subseteq [n]$, weights $w_i \ge 1$ for $i \in C$, $h(x) = \ind\{\sum_{i \in C} w_i x_i \ge \tau\}$, and let $G : \{-1,1\}^n \to [0, \infty)$ be coordinatewise nondecreasing. Writing $\partial_i h(x) := h(x^{(i+)}) - h(x^{(i-)})$,
+\[
+  \sum_{i \in C} \E\bigl[\partial_i h(x)\,G(x^{(i+)})\bigr] \;\le\; 2\,\E\!\left[\left(\sum_{i \in C} w_i x_i\right)\ind\{h(x)=1\}\,G(x)\right].
+\]
+\end{proposition}
+
+\section{Linear-Overlap $\mathrm{OR}_N(\mathrm{BiasedMaj}_M)$ Fourier Entropy--Influence}
+
+\subsection{Five Elementary Building Blocks}
+\emph{Conceptual roadmap.} To bound $H(f)$ for $f = \bigvee_{\ell=1}^N h_\ell$, we introduce a Gibbs subprobability $Q(S)$ indexed by both Fourier degree $|S|$ and the clause-covering number $r(S) := \min\{|J| : S \subseteq \bigcup_{\ell \in J} C_\ell\}$. This splits $H(f)$ into three terms: a degree-weight term handled directly by \Cref{thm:sym-peres} (zero overlap needed), and two covering-number tails bounded via exact Pascal--Bonferroni identities, finite-$M$ binomial tail shifts, slice MGF dominance, and a truncated Harris--FKG influence floor.
+
+Let $N(x) := \sum_{\ell=1}^N h_\ell(x)$ and $N_{-\ell}(x) := \sum_{b \neq \ell} h_b(x)$.
+
+\begin{lemma}[Pascal--Bonferroni Tail Bounds]\label{lem:bonferroni}
+For arbitrary monotone $h_1,\dots,h_N : \{-1,1\}^n \to \{0,1\}$ and every integer $m \ge 1$:
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item $\displaystyle \sum_{r(S) > m} \hat f(S)^2 \;\le\; 4 \sum_{s=m+1}^{2m+2} 4^s\,\E\!\left[\binom{N(x)}{s}\right]$.
+  \item $\displaystyle \sum_{r(S) > m} |S|\hat f(S)^2 \;\le\; 2m \sum_{\ell=1}^N \sum_{i \in C_\ell} \sum_{s=m}^{2m} 4^s\,\E\!\left[\partial_i h_\ell(x)\binom{N_{-\ell}(x^{(i+)})}{s}\right]$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Set $F_m(x) := \sum_{j=0}^m (-1)^j \binom{N(x)}{j}$ and $E_m(x) := \ind\{N(x)=0\} - F_m(x) = (-1)^{m+1}\ind\{N(x)\ge 1\}\binom{N(x)-1}{m}$. Because $F_m$ is supported on Fourier sets with $r(S) \le m$, we have $\hat f(S) = -2\widehat{E_m}(S)$ whenever $r(S) > m$. For~(i), $\ind\{N \ge 1\}\binom{N-1}{m} \le \binom{N}{m+1}$ and $\binom{N}{a}^2 \le \sum_{s=a}^{2a} 4^s \binom{N}{s}$ together with Parseval give the claim. For~(ii), telescoping $\partial_i E_m$ between $k_- = N(x^{(i-)})$ and $k_+ = N(x^{(i+)})$ gives $(\partial_i E_m)^2 \le \sum_{\ell : i \in C_\ell} \partial_i h_\ell(x)\ind\{N_{-\ell}(x^{(i+)}) \ge m\}(1 + N_{-\ell}(x^{(i+)}))\binom{N_{-\ell}(x^{(i+)})-1}{m-1}^2$. Using $(N+1)\binom{N-1}{m-1}^2 \le 2m\binom{N}{m}^2$ and expanding $\binom{N_{-\ell}}{m}^2$ yields~(ii) with no dependence on $k_{\mathrm{var}}$.
+\end{proof}
+
+\begin{lemma}[Finite-$M$ Binomial Excess Identity and Tail-Shift]\label{lem:tail-shift}
+Let $S_{M_r} = \sum_{j=1}^{M_r} x_j$ with $x_j \sim \mathrm{Unif}\{-1,1\}$ i.i.d., $p(j) = \Pr[\mathrm{Bin}(M_r, 1/2) = j]$, and $T(k) = \sum_{j=k}^{M_r} p(j)$.
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item For all $M_r \ge 1$ and $1 \le k \le M_r$, $(M_r - k + 1)p(k-1) = T(k)\,\E[S_{M_r} \mid S_{M_r} \ge 2k - M_r]$.
+  \item For $\lceil M_r/2 \rceil \le k \le \lfloor 3M_r/4 \rfloor$ with $a = 2k - M_r \ge 0$, $R(k) := p(k-1)/T(k) < 4(a + \sqrt{M_r})/M_r$.
+  \item For $M \ge 2$, $t \in [0, M/4]$ ($t \equiv M \pmod 2$), $R \subseteq [M]$ of size $r_0 \le M/2$ ($M_r = M - r_0$), and any $x_R$ with sum $y = \sum_{j \in R} x_j$,
+  \[
+    \Pr[S_{M_r} \ge t - y] \;\le\; 2q\,\exp\!\left(4\,\frac{t + \sqrt{M}}{M}\,y_+\right), \qquad q := \Pr[S_M \ge t],\; y_+ := \max(y, 0).
+  \]
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Part~(i) follows by summing $(M_r - j)p(j) = (j+1)p(j+1)$ from $j = k-1$ to $M_r - 1$. For~(ii), Chebyshev's sum inequality implies $\E[S_{M_r} - (2k - M_r) \mid S_{M_r} \ge 2k - M_r]$ is nonincreasing in $k$, so it is bounded by its value at $\lceil M_r/2 \rceil$, which is at most $\sqrt{M_r}$; dividing by $M_r - k + 1 > M_r/4$ gives~(ii). For~(iii), log-concavity of $p$ implies $R(k)$ is increasing, so $T(k_1)/T(k_*) = \prod_{k=\max(k_1,0)+1}^{k_*}(1 + R(k)) \le \exp(R(k_*)(k_* - k_1))$, and combining with $T(k_*) \le 2q$ gives the bound.
+\end{proof}
+
+\begin{lemma}[Weighted Slice MGF Dominance]\label{lem:slice-mgf}
+Let $z$ be uniform on the slice $\Sigma_{m,k} = \{z \in \{-1,1\}^m : |\{j : z_j = 1\}| = k\}$ ($0 \le k \le m$) with mean $\mu = (2k-m)/m$. For all $\alpha_1,\dots,\alpha_m \ge 0$,
+\[
+  \E_{z \sim \Sigma_{m,k}}\!\left[\exp\!\left(\sum_{j=1}^m \alpha_j z_j\right)\right] \;\le\; \exp\!\left(\mu \sum_{j=1}^m \alpha_j + \frac{1}{2}\sum_{j=1}^m \alpha_j^2\right).
+\]
+\end{lemma}
+\begin{proof}
+Factor out $\prod_j e^{-\alpha_j}$ and set $t_j = e^{2\alpha_j} - 1 \ge 0$, $p = k/m = (1+\mu)/2$. Comparing coefficients of $\prod_{j \in A} t_j$ in $\binom{m}{k}^{-1} e_k(1+t_1,\dots,1+t_m)$ and $\prod_j (1 + pt_j)$ uses $\prod_{r=0}^{|A|-1} \frac{k-r}{m-r} \le (k/m)^{|A|}$. Hoeffding's lemma on each factor $\frac{1+\mu}{2}e^{\alpha_j} + \frac{1-\mu}{2}e^{-\alpha_j}$ finishes the proof.
+\end{proof}
+
+\begin{lemma}[Overlap Factorial Moments and Harris--FKG Influence Floor]\label{lem:moments-floor}
+Set $u := 4(t+\sqrt{M})/M$ and $\Theta := (t+\sqrt{M})^2/M$.
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item For every $s \ge 1$ with $s\,d_{\mathrm{int}} \le M/2$,
+  \[
+    \E\!\left[\binom{N(x)}{s}\right] \;\le\; \frac{(4\lambda)^s}{s!}\,e^{16s(s-1)\Theta\rho}, \qquad
+    \E\!\left[\partial_i h_\ell(x)\binom{N_{-\ell}(x^{(i+)})}{s}\right] \;\le\; I_i^{\mathrm{flip}}(h_\ell)\frac{(4e^u\lambda)^s}{s!}\,e^{(4s + 24s^2)\Theta\rho}.
+  \]
+  \item For $M \ge 36$, $N \ge 2$, $t \in [0, M/4]$ ($t \equiv M \pmod 2$), and $\rho \le \bigl(1.5\times 10^6 K(K+\lambda)\bigr)^{-1}$,
+  \[
+    I^{\mathrm{flip}}(h_\ell) \;\ge\; \frac{1}{4}(t+\sqrt{M})q, \qquad \ln(1/q) \;\le\; 2(t+\sqrt{M}), \qquad I(f) \;\ge\; \frac{1}{2}e^{-940\lambda - 24}\sum_{\ell=1}^N I^{\mathrm{flip}}(h_\ell).
+  \]
+\end{enumerate}
+\end{lemma}
+\begin{proof}[Proof sketch]
+For~(i), fix an $s$-tuple $J \subseteq [N]\setminus\{\ell\}$ and reveal the simultaneous overlap set $\Omega := (C_\ell \setminus \{i\}) \cup \bigcup_{a < c} (C_{b_a} \cap C_{b_c})$. Conditioned on $x_\Omega$, the remaining fresh blocks $C_{b_r} \setminus (\{i\} \cup \Omega)$ are pairwise disjoint and independent; applying \Cref{lem:tail-shift}(iii), $e^{uy_+} \le 1 + e^{uy}$, \Cref{lem:slice-mgf} on $C_\ell\setminus\{i\}$, and $\cosh(z) \le e^{z^2/2}$ on $\Omega\setminus C_\ell$ gives~(i). For~(ii), the influence floor follows from \Cref{lem:tail-shift}(i) and Hölder's lower bound $\E[|S_M|] \ge \sqrt{M/3}$; for $I(f)$, conditioning on $z = x_{C_\ell\setminus\{i\}}$, applying Harris's FKG inequality~\cite{Harris1960} to the decreasing events $\{h_b(x^{(i+)}) = 0\}$, and truncating to the good event $\mathcal{G} = \{\forall b \neq \ell,\; y_b(z) \le t + \frac{1}{3}\sqrt{M}\}$ via Paley--Zygmund and \Cref{lem:slice-mgf} yields the explicit lower bound.
+\end{proof}
+
+\subsection{Assembly of \Cref{thm:linear-overlap}}
+Define the subprobability $Q(S) := 2^{-r(S)} 2^{-|S|} / N_{r(S),|S|}$ for $S \neq \emptyset$, where $N_{r,d} \le \binom{N}{r}\binom{rM}{d} \le \frac{N^r}{r!}(erM/d)^d$. By Gibbs's inequality with $W = \Var(f) \le 4\lambda$:
+\[
+  H(f) \;\le\; \eta(1-W) + \eta(W) + \underbrace{\sum_{S \neq \emptyset} |S|\hat f(S)^2 \ln^+\!\left(\frac{2eM}{|S|}\right)}_{\text{Term A}} + \underbrace{(K+\ln 2)\sum_{S \neq \emptyset} r(S)\hat f(S)^2}_{\text{Term B}} + \underbrace{\sum_{S \neq \emptyset} |S|\hat f(S)^2 \ln r(S)}_{\text{Term C}}.
+\]
+Term~A requires no overlap hypothesis: dyadic summation (or integration of $\NS_\delta(f)/\delta^2$ on $[(4eM)^{-1}, 1/2]$) together with the union bound $\NS_\delta(f) \le \sum_\ell \NS_\delta(h_\ell)$ and \Cref{thm:sym-peres} yields $\text{Term A} \le 45 \sum_\ell I^{\mathrm{flip}}(h_\ell)$. Terms~B and~C are split into two regimes:
+\begin{itemize}[nosep]
+  \item \emph{Ultra-rare regime ($\lambda \le e^{-4K}$):} Truncating at $m = 1$ in \Cref{lem:bonferroni,lem:moments-floor}(i) bounds both tails by $O(\sum_\ell I^{\mathrm{flip}}(h_\ell))$.
+  \item \emph{Moderate regime ($e^{-4K} < \lambda \le \Lambda_0$):} Here $\ln(1/q) < 5K$, so $\Theta \le 23K$ is independent of $M$. Truncating Term~B at $m_B = \lceil \max(10K, 32e^2\lambda)\rceil$ and Term~C at $m_C = \lceil \max(2\ln(eK), 2e A_0\lambda)\rceil$ ($A_0 = 16 e^{8/3}$) ensures the overlap exponent in \Cref{lem:moments-floor}(i) stays $\le 1$ under $\rho \le (1.5\times 10^6 K(K+\lambda))^{-1}$.
+\end{itemize}
+Dividing by \Cref{lem:moments-floor}(ii) completes the proof of \Cref{thm:linear-overlap}. \qed
+
+\section{Lean 4 Formalization and Reproducibility}
+
+Every theorem and lemma in this paper is completely formalized in Lean~4 (\texttt{v4.33.1}) with Mathlib (\texttt{v4.33.1}), \textbf{zero external hypotheses}, zero \texttt{sorry}, and \texttt{\#print axioms} restricted to \texttt{[propext, Classical.choice, Quot.sound]}:
+\begin{itemize}[nosep]
+  \item \texttt{Standalone/BiasedPeresNoise.lean} (\texttt{1,338} lines): \texttt{symThreshold\_var\_le\_influence} (\Cref{lem:fiber-var}), \texttt{biased\_peres\_noise\_sensitivity} (\Cref{thm:sym-peres}).
+  \item \texttt{Standalone/WeightedBiasedPeres.lean} (\texttt{1,771} lines): \texttt{weighted\_biased\_peres\_noise\_sensitivity} (\Cref{thm:weighted-peres}), \texttt{monotone\_derivative\_domination} (\Cref{prop:domination}).
+  \item \texttt{Standalone/LinearOverlapOR.lean} (\texttt{7,899} lines): \texttt{harris\_fkg\_decreasing}, \texttt{lemma1\_func\_bonferroni\_tail}, \texttt{lemma1\_deriv\_bonferroni\_tail}, \texttt{lemma2\_tail\_shift}, \texttt{lemma3\_slice\_mgf\_dominance}, \texttt{lemma4\_unweighted\_moment}, \texttt{lemma4\_deriv\_moment}, \texttt{lemma5\_harris\_fkg\_influence}, and \texttt{linear\_overlap\_OR\_FEI} (\Cref{thm:linear-overlap}).
+\end{itemize}
+Running \texttt{./scripts/verify.sh} performs a static audit, compiles all three Lean modules, and executes the zero-dependency Python~3 companion verifier \texttt{scripts/verify\_constants.py}.
+
+\paragraph{Workflow Disclosure.}
+The proofs, Lean~4 formalizations, and companion scripts in this repository were developed more or less autonomously by Gemini Neon and Carbon in Antigravity, then verified in Lean~4 (\texttt{v4.33.1}). This paper and repository represent the author's attempt to orchestrate their presentation thoughtfully.
+
+\begin{thebibliography}{9}
+\bibitem{FriedgutKalai1996}
+E.~Friedgut and G.~Kalai, \emph{Every monotone graph property has a sharp threshold}, Proc.\ Amer.\ Math.\ Soc.\ \textbf{124} (1996), no.~10, 2993--3002.
+
+\bibitem{Harris1960}
+T.~E.~Harris, \emph{A lower bound for the critical probability in a certain percolation process}, Proc.\ Cambridge Philos.\ Soc.\ \textbf{56} (1960), 13--20.
+
+\bibitem{Kane2014}
+D.~M.~Kane, \emph{The correct exponent for the Gotsman--Linial conjecture}, Comput.\ Complexity \textbf{23} (2014), no.~2, 151--175.
+
+\bibitem{Peres2004}
+Y.~Peres, \emph{Noise stability of weighted majority}, arXiv:math/0412377 (2004).
+
+\bibitem{Shmalo2026}
+Y.~Shmalo, \emph{Fourier entropy--influence bounds via structural width parameters}, arXiv:2610.16069 (2026).
+\end{thebibliography}
+
+\end{document}
